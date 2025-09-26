@@ -414,3 +414,10 @@ cp .env.example .env && nano .env  # fill TOKEN_SERVICE_SHARED_SECRET + TENANT_S
 docker compose up -d oauth         # start/refresh the MCP endpoints
 curl -s -H "X-Internal-Auth: $(grep TOKEN_SERVICE_SHARED_SECRET .env | cut -d= -f2)" https://oauth.phoneburner.biz/mcp/index.php/health
 
+
+---
+
+## Contributing
+- Use feature branches and open a Pull Request into `main`.
+- One approval is required (branch protection).
+
