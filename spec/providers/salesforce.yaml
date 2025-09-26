@@ -1,0 +1,37 @@
+provider: salesforce
+
+objects:
+  contact:
+    canonical_fields:
+      id: Id
+      firstName: FirstName
+      lastName: LastName
+      email: Email
+      phone: Phone
+      accountName: Account.Name
+
+    search:
+      type: soql
+      # How canonical fields map to SOQL SELECT list
+      select_map:
+        id: Id
+        firstName: FirstName
+        lastName: LastName
+        email: Email
+        phone: Phone
+        accountName: Account.Name
+
+      # Intent filter -> SOQL WHERE fragment templates
+      # {v} will be replaced with a safely-escaped value
+      filter_map:
+        name.contains: "(FirstName LIKE '%{v}%' OR LastName LIKE '%{v}%' OR Account.Name LIKE '%{v}%')"
+        email.eq: "Email = '{v}'"
+        phone.contains: "Phone LIKE '%{v}%'"
+        id.eq: "Id = '{v}'"
+
+      order_by: "LastModifiedDate DESC"
+
+      # How pagination should be handled for this provider/object
+      pagination:
+        strategy: soql_offset
+        page_size_max: 100

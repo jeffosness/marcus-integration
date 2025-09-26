@@ -1,0 +1,8 @@
+<?php
+declare(strict_types=1);
+$tenantId = $_GET['tenantId'] ?? 'default';
+$clientId = getenv('SF_CLIENT_ID');
+$redirect = urlencode(getenv('OAUTH_REDIRECT_URI'));
+$scope = urlencode('full api refresh_token offline_access');
+$state = urlencode($tenantId);
+header("Location: https://login.salesforce.com/services/oauth2/authorize?response_type=code&client_id={$clientId}&redirect_uri={$redirect}&state={$state}&scope={$scope}");

@@ -1,0 +1,8 @@
+services:
+  oauth:
+    env_file:
+      - .env
+    volumes:
+      - ./debug/token.php:/var/www/html/internal/token.php:ro
+      - ./src:/app/src:ro
+      - ./debug:/app/debug:ro

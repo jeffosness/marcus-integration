@@ -1,0 +1,10 @@
+services:
+  oauth-service:
+    env_file:
+      - .env
+    environment:
+      SF_LOGIN_URL: ${SF_LOGIN_URL}
+      SF_CLIENT_ID: ${SF_CLIENT_ID}
+      SF_REDIRECT_URI: ${SF_REDIRECT_URI}
+      APP_ENV: ${APP_ENV}
+      TOKEN_SERVICE_SHARED_SECRET: ${TOKEN_SERVICE_SHARED_SECRET}

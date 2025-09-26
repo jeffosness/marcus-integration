@@ -1,0 +1,245 @@
+{
+  "provider": "salesforce",
+  "version": "1.0.0",
+  "tools": [
+    {
+      "name": "bootstrap",
+      "description": "Resolve auth state and return either an authUrl or supported objects.",
+      "input_schema": {
+        "type": "object",
+        "properties": { "user": { "type": "string" } },
+        "required": ["user"],
+        "additionalProperties": false
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "provider": { "const": "salesforce" },
+          "userRef": { "type": "string" },
+          "isConnected": { "type": "boolean" },
+          "authUrl": { "type": "string" },
+          "recheckUrl": { "type": "string" },
+          "tenantId": { "type": "string" },
+          "objects": { "type": "array", "items": { "type": "string" } },
+          "message": { "type": "string" }
+        },
+        "required": ["provider","userRef","isConnected"]
+      }
+    },
+    {
+      "name": "listObjects",
+      "description": "List supported SObjects.",
+      "input_schema": {
+        "type": "object",
+        "properties": { "user": { "type": "string" } },
+        "required": ["user"],
+        "additionalProperties": false
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "provider": { "const": "salesforce" },
+          "userRef": { "type": "string" },
+          "objects": { "type": "array", "items": { "type": "string" } }
+        },
+        "required": ["provider","userRef","objects"]
+      }
+    },
+    {
+      "name": "describeObjectFields",
+      "description": "Return canonical map and full field metadata for an object.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user": { "type": "string" },
+          "object": { "type": "string", "pattern": "^[a-z_]+$" }
+        },
+        "required": ["user","object"],
+        "additionalProperties": false
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "provider": { "const": "salesforce" },
+          "userRef": { "type": "string" },
+          "object": { "type": "string" },
+          "canonical": { "type": "object", "additionalProperties": { "type": "string" } },
+          "fields": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "api": { "type": "string" },
+                "label": { "type": "string" },
+                "type": { "type": "string", "enum": ["id","string","number","date","datetime","picklist","boolean"] },
+                "filterOps": { "type": "array", "items": { "type": "string", "enum": ["eq","in","contains","gt","gte","lt","lte","between"] } },
+                "values": { "type": "array", "items": { "type": "string" } }
+              },
+              "required": ["api","label","type","filterOps"]
+            }
+          }
+        },
+        "required": ["provider","userRef","object","canonical","fields"]
+      }
+    },
+    {
+      "name": "searchObjectFields",
+      "description": "Lightweight search across field api/label for a given object.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user": { "type": "string" },
+          "object": { "type": "string", "pattern": "^[a-z_]+$" },
+          "q": { "type": "string" }
+        },
+        "required": ["user","object","q"],
+        "additionalProperties": false
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "provider": { "const": "salesforce" },
+          "userRef": { "type": "string" },
+          "object": { "type": "string" },
+          "matches": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "api": { "type": "string" },
+                "label": { "type": "string" },
+                "type": { "type": "string" }
+              },
+              "required": ["api","label","type"]
+            }
+          }
+        },
+        "required": ["provider","userRef","object","matches"]
+      }
+    },
+    {
+      "name": "searchContacts",
+      "description": "Search contacts by free text, email, or phone.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user": { "type": "string" },
+          "q": { "type": "string" },
+          "email": { "type": "string" },
+          "phone": { "type": "string" },
+          "limit": { "type": "integer", "minimum": 1, "maximum": 100 },
+          "offset": { "type": "integer", "minimum": 0 }
+        },
+        "required": ["user"],
+        "additionalProperties": false
+      },
+      "output_schema": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": { "type": "string" },
+            "displayName": { "type": "string" },
+            "phones": { "type": "array", "items": { "type": "object", "properties": {
+              "value": { "type": "string" }, "label": { "type": "string" }, "isPrimary": { "type": "boolean" }
+            }, "required": ["value","label"] } },
+            "emails": { "type": "array", "items": { "type": "object", "properties": {
+              "value": { "type": "string" }, "label": { "type": "string" }, "isPrimary": { "type": "boolean" }
+            }, "required": ["value","label"] } },
+            "provider": { "const": "salesforce" }
+          },
+          "required": ["id","displayName","phones","emails","provider"]
+        }
+      }
+    },
+    {
+      "name": "getContactById",
+      "description": "Fetch a single contact by Id.",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "user": { "type": "string" },
+          "id": { "type": "string", "pattern": "^[A-Za-z0-9]{15,18}$" }
+        },
+        "required": ["user","id"],
+        "additionalProperties": false
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "displayName": { "type": "string" },
+          "firstName": { "type": "string" },
+          "lastName": { "type": "string" },
+          "phones": { "type": "array" },
+          "emails": { "type": "array" },
+          "addresses": { "type": "array" },
+          "accountName": { "type": "string" },
+          "owner": { "type": "object" },
+          "notes": { "type": "string" },
+          "lastActivityAtIso": { "type": "string" },
+          "createdAtIso": { "type": "string" },
+          "updatedAtIso": { "type": "string" },
+          "provider": { "const": "salesforce" },
+          "custom": { "type": "object" }
+        },
+        "required": ["id","displayName","phones","emails","addresses","provider"]
+      }
+    },
+
+{
+  "name": "queryObjectRecords",
+  "description": "Run a validated, read-only query against a Salesforce object using field API names and allowed operators.",
+  "input_schema": {
+    "type": "object",
+    "properties": {
+      "user":   { "type": "string" },
+      "object": { "type": "string", "enum": ["contact","lead","account"] },
+      "select": { "type": "array", "items": { "type": "string" } },
+      "where": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "field": { "type": "string" },
+            "op":    { "type": "string", "enum": ["eq","in","contains","gt","gte","lt","lte","between"] },
+            "value": {}
+          },
+          "required": ["field","op","value"],
+          "additionalProperties": false
+        }
+      },
+      "orderBy": {
+        "type": "object",
+        "properties": {
+          "field": { "type": "string" },
+          "dir":   { "type": "string", "enum": ["ASC","DESC"] }
+        },
+        "required": ["field"],
+        "additionalProperties": false
+      },
+      "limit":  { "type": "integer", "minimum": 1, "maximum": 100 },
+      "offset": { "type": "integer", "minimum": 0 }
+    },
+    "required": ["user","object"],
+    "additionalProperties": false
+  },
+  "output_schema": {
+    "type": "object",
+    "properties": {
+      "provider":   { "const": "salesforce" },
+      "userRef":    { "type": "string" },
+      "object":     { "type": "string" },
+      "totalSize":  { "type": "integer" },
+      "limit":      { "type": "integer" },
+      "offset":     { "type": "integer" },
+      "hasMore":    { "type": "boolean" },
+      "nextOffset": { "type": ["integer","null"] },
+      "records":    { "type": "array", "items": { "type": "object" } }
+    },
+    "required": ["provider","userRef","object","totalSize","limit","offset","hasMore","records"]
+  }
+}
+
+  ]
+}

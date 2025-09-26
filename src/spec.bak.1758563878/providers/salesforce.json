@@ -1,0 +1,104 @@
+{
+  "provider": "salesforce",
+  "objects": {
+    "contact": {
+      "canonical_fields": {
+        "id": "Id",
+        "firstName": "FirstName",
+        "lastName": "LastName",
+        "email": "Email",
+        "phone": "Phone",
+        "accountName": "Account.Name"
+      },
+      "search": {
+        "type": "soql",
+        "select_map": {
+          "id": "Id",
+          "firstName": "FirstName",
+          "lastName": "LastName",
+          "email": "Email",
+          "phone": "Phone",
+          "accountName": "Account.Name"
+        },
+        "filter_map": {
+          "name.contains": "(FirstName LIKE '%{v}%' OR LastName LIKE '%{v}%' OR Account.Name LIKE '%{v}%')",
+          "email.eq": "Email = '{v}'",
+          "phone.contains": "Phone LIKE '%{v}%'",
+          "id.eq": "Id = '{v}'",
+"id.in": "Id IN ({list})",
+"email.in": "Email IN ({list})"
+
+        },
+        "order_by": "LastModifiedDate DESC",
+        "pagination": {
+          "strategy": "soql_offset",
+          "page_size_max": 100
+        }
+      }
+    },
+
+    "lead": {
+      "canonical_fields": {
+        "id": "Id",
+        "firstName": "FirstName",
+        "lastName": "LastName",
+        "email": "Email",
+        "phone": "Phone",
+        "accountName": "Company"
+      },
+      "search": {
+        "type": "soql",
+        "select_map": {
+          "id": "Id",
+          "firstName": "FirstName",
+          "lastName": "LastName",
+          "email": "Email",
+          "phone": "Phone",
+          "accountName": "Company"
+        },
+        "filter_map": {
+          "name.contains": "(FirstName LIKE '%{v}%' OR LastName LIKE '%{v}%' OR Company LIKE '%{v}%')",
+          "email.eq": "Email = '{v}'",
+          "phone.contains": "Phone LIKE '%{v}%'",
+          "id.eq": "Id = '{v}'",
+"id.in": "Id IN ({list})",
+"email.in": "Email IN ({list})"
+
+        },
+        "order_by": "LastModifiedDate DESC",
+        "pagination": {
+          "strategy": "soql_offset",
+          "page_size_max": 100
+        }
+      }
+    },
+
+    "account": {
+      "canonical_fields": {
+        "id": "Id",
+        "accountName": "Name",
+        "phone": "Phone"
+      },
+      "search": {
+        "type": "soql",
+        "select_map": {
+          "id": "Id",
+          "accountName": "Name",
+          "phone": "Phone"
+        },
+        "filter_map": {
+          "name.contains": "Name LIKE '%{v}%'",
+          "phone.contains": "Phone LIKE '%{v}%'",
+          "id.eq": "Id = '{v}'",
+"id.in": "Id IN ({list})"
+
+        },
+        "order_by": "LastModifiedDate DESC",
+        "pagination": {
+          "strategy": "soql_offset",
+          "page_size_max": 100
+        }
+      }
+    }
+  }
+}

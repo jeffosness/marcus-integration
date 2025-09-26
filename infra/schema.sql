@@ -1,0 +1,55 @@
+CREATE DATABASE IF NOT EXISTS pb;
+CREATE USER IF NOT EXISTS 'pb'@'%' IDENTIFIED BY 'pbpass';
+GRANT ALL PRIVILEGES ON pb.* TO 'pb'@'%';
+
+USE pb;
+
+CREATE TABLE IF NOT EXISTS oauth_tokens (
+  tenant_id VARCHAR(64) PRIMARY KEY,
+  data_enc TEXT NOT NULL,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS schema_cache (
+  tenant_id VARCHAR(64) PRIMARY KEY,
+  catalog_json MEDIUMTEXT NOT NULL,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS result_sets (
+  id CHAR(26) PRIMARY KEY,
+  tenant_id VARCHAR(64) NOT NULL,
+  entity VARCHAR(64) NOT NULL,
+  rows_json MEDIUMTEXT NOT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  INDEX (tenant_id),
+  INDEX (created_at)
+);
+
+CREATE TABLE IF NOT EXISTS cadences (
+  tenant_id VARCHAR(64) PRIMARY KEY,
+  cadence_json MEDIUMTEXT NOT NULL,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS webhook_events (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  tenant_id VARCHAR(64) NOT NULL,
+  event_type VARCHAR(64) NOT NULL,
+  payload_json MEDIUMTEXT NOT NULL,
+  signature VARCHAR(256) NOT NULL,
+  received_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  INDEX (tenant_id), INDEX (event_type)
+);
+
+CREATE TABLE IF NOT EXISTS jobs_outbox (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  tenant_id VARCHAR(64) NOT NULL,
+  job_type VARCHAR(64) NOT NULL,
+  request_json MEDIUMTEXT NOT NULL,
+  status ENUM('pending','processing','done','failed') DEFAULT 'pending',
+  attempts INT DEFAULT 0,
+  available_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  last_error TEXT,
+  INDEX (tenant_id), INDEX (status), INDEX (available_at)
+);

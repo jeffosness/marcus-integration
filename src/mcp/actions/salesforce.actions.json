@@ -1,0 +1,139 @@
+{
+  "provider": "salesforce",
+  "version": "2025-09-26",
+  "actions": [
+    {
+      "name": "bootstrap",
+      "title": "Bootstrap: connection + objects",
+      "description": "Resolve auth state for a user and list supported objects.",
+      "http": {
+        "method": "GET",
+        "path": "/mcp/index.php/providers/salesforce/bootstrap",
+        "query": [
+          { "name": "user", "required": true, "description": "Marcus userRef (e.g., marcus-user-demo)" }
+        ],
+        "headers": [
+          { "name": "X-Internal-Auth", "source": "env:TOKEN_SERVICE_SHARED_SECRET" }
+        ]
+      },
+      "returns": {
+        "type": "object",
+        "properties": {
+          "provider": { "type": "string" },
+          "userRef": { "type": "string" },
+          "isConnected": { "type": "boolean" },
+          "authUrl": { "type": "string" },
+          "recheckUrl": { "type": "string" },
+          "tenantId": { "type": "string" },
+          "objects": { "type": "array", "items": { "type": "string" } }
+        },
+        "required": ["provider","userRef","isConnected"]
+      }
+    },
+    {
+      "name": "list_objects",
+      "title": "List SObjects",
+      "description": "List supported Salesforce objects for this user.",
+      "http": {
+        "method": "GET",
+        "path": "/mcp/index.php/providers/salesforce/objects",
+        "query": [
+          { "name": "user", "required": true }
+        ],
+        "headers": [
+          { "name": "X-Internal-Auth", "source": "env:TOKEN_SERVICE_SHARED_SECRET" }
+        ]
+      },
+      "returns": {
+        "type": "object",
+        "properties": {
+          "provider": { "type": "string" },
+          "userRef": { "type": "string" },
+          "objects": { "type": "array", "items": { "type": "string" } }
+        },
+        "required": ["provider","userRef","objects"]
+      }
+    },
+    {
+      "name": "describe_fields",
+      "title": "Describe fields for object",
+      "description": "Return canonical map + full field metadata for the chosen object.",
+      "http": {
+        "method": "GET",
+        "path": "/mcp/index.php/providers/salesforce/objects/{object}/fields",
+        "pathParams": [{ "name": "object", "required": true, "description": "contact | lead | account" }],
+        "query": [{ "name": "user", "required": true }],
+        "headers": [
+          { "name": "X-Internal-Auth", "source": "env:TOKEN_SERVICE_SHARED_SECRET" }
+        ]
+      },
+      "returns": { "type": "object" }
+    },
+    {
+      "name": "query_records",
+      "title": "Query records (validated read)",
+      "description": "Query contact/lead/account with select/where/orderBy/limit/offset.",
+      "http": {
+        "method": "POST",
+        "path": "/mcp/index.php/providers/salesforce/query",
+        "headers": [
+          { "name": "X-Internal-Auth", "source": "env:TOKEN_SERVICE_SHARED_SECRET" },
+          { "name": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "type": "object",
+          "required": ["user","object"],
+          "properties": {
+            "user":   { "type": "string" },
+            "object": { "type": "string", "enum": ["contact","lead","account"] },
+            "select": { "type": "array", "items": { "type": "string" } },
+            "where":  { "type": "array", "items": { "type": "object" } },
+            "orderBy":{ "type": "object" },
+            "limit":  { "type": "integer" },
+            "offset": { "type": "integer" }
+          }
+        }
+      },
+      "returns": { "type": "object" }
+    },
+    {
+      "name": "create_activity",
+      "title": "Create Activity (Call Task)",
+      "description": "Create a Call Task. If 'subject' is omitted, the server templates it via MCP_SUBJECT_TEMPLATE (default: 'Marcus Call: {disposition}').",
+      "http": {
+        "method": "POST",
+        "path": "/mcp/index.php/providers/salesforce/activities",
+        "headers": [
+          { "name": "X-Internal-Auth", "source": "env:TOKEN_SERVICE_SHARED_SECRET" },
+          { "name": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "type": "object",
+          "required": ["user","who_id","status","activity_date"],
+          "properties": {
+            "user":             { "type": "string" },
+            "who_id":           { "type": "string" },
+            "what_id":          { "type": "string" },
+            "subject":          { "type": "string" },
+            "status":           { "type": "string" },
+            "activity_date":    { "type": "string" },
+            "call_type":        { "type": "string" },
+            "call_disposition": { "type": "string" },
+            "call_duration":    { "type": "integer" },
+            "called_number":    { "type": "string" },
+            "description":      { "type": "string" }
+          }
+        }
+      },
+      "returns": {
+        "type": "object",
+        "properties": {
+          "id":      { "type": "string"  },
+          "success": { "type": "boolean" },
+          "errors":  { "type": "array", "items": { "type": "string" } }
+        },
+        "required": ["id","success"]
+      }
+    }
+  ]
+}

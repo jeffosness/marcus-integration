@@ -1,0 +1,84 @@
+# CRM Layer (Phase C)
+
+This layer abstracts CRM access (Salesforce now; HubSpot/Zoho later) behind a stable interface so callers don’t deal with tokens, endpoints, or SOQL.
+
+## Files (authoritative names)
+- Interface: `src/lib/crm/CRMProviderInterface.php`
+- Salesforce driver: `src/lib/crm/SalesforceProvider.php`
+- Provider config DTO: `src/lib/crm/ProviderConfig.php`
+- Provider factory: `src/lib/crm/ProviderFactory.php`
+- Service façade: `src/lib/crm/CRMService.php`
+- Shapes (contracts): `src/lib/crm/Shapes.php`
+
+## Canonical Response Shapes
+
+**Query result**
+```php
+[
+  'ok'      => bool,
+  'count'   => int,
+  'records' => array,
+  'raw'     => mixed,
+  'error'   => ?string,
+]
+
+[
+  'ok'     => bool,
+  'id'     => string,
+  'status' => int,
+  'raw'    => mixed,
+  'error'  => ?string,
+]
+
+$cfg = ProviderConfig::fromEnv('salesforce'); // reads ORG env var
+$provider = ProviderFactory::makeFromConfig($cfg);
+$svc = new CRMService($provider);
+
+$provider = ProviderFactory::make('salesforce', ['tenantId' => '00D...']);
+$svc = new CRMService($provider);
+
+$r = $svc->findRecentContacts(3);
+if ($r['ok']) { foreach ($r['records'] as $row) { /* ... */ } }
+
+$u = $svc->updateContactDescription('003...', 'Updated by ARKON');
+if ($u['ok']) { /* success */ }
+
+$cfg = ProviderConfig::fromEnv('salesforce');
+$provider = ProviderFactory::makeFromConfig($cfg);
+$svc = new CRMService($provider);
+
+// Simple "completed call"
+$svc->logCompletedCall('003...','Marcus call','Notes here');
+
+// Flexible call logger (supports rich fields below)
+$svc->logCall('003...', [
+  'subject'               => 'Marcus call',
+  'status'                => 'Completed',
+  'description'           => 'Spoke with prospect',
+  'task_subtype'          => 'Call',        // ensure Call fields populate
+  'call_type'             => 'Outbound',    // or 'Inbound'
+  'call_disposition'      => 'Connected',
+  'call_duration_seconds' => 45,
+  'activity_date'         => '2025-09-19',  // YYYY-MM-DD
+]);
+
+$provider->createTaskOrCallLog('003...', [
+  'subject'               => 'Marcus call',
+  'status'                => 'Completed',
+  'task_subtype'          => 'Call',
+  'call_type'             => 'Outbound',
+  'call_disposition'      => 'Left Voicemail',
+  'call_duration_seconds' => 65,
+  'activity_date'         => '2025-09-19',
+  'description'           => 'Called and left VM',
+]);
+
+
+---
+
+### Step B — Verify (run these two commands)
+
+```bash
+head -n 12 docs/CRM_LAYER.md
+grep -n "Activity Logging (Phase D)" docs/CRM_LAYER.md
+
