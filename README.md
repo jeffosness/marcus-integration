@@ -405,3 +405,23 @@ Notes:
 ## Contact
 
 Ping Jeff / Platform team for the base URL and shared secret. Demo user: `marcus-user-demo`.
+
+---
+
+
+---
+
+## Quick Setup
+```bash
+cp .env.example .env && nano .env  # fill TOKEN_SERVICE_SHARED_SECRET + TENANT_SF_ORG_ID (18-char)
+docker compose up -d oauth         # start/refresh the MCP endpoints
+curl -s -H "X-Internal-Auth: $(grep TOKEN_SERVICE_SHARED_SECRET .env | cut -d= -f2)" https://oauth.phoneburner.biz/mcp/index.php/health
+
+
+### Step 4 — Commit and push
+```bash
+git add README.md
+git commit -m "docs: fix Quick Setup block"
+git push
+EOF
+EOF
