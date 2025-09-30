@@ -392,6 +392,8 @@ Notes:
 - Server enforces `"TaskSubtype": "Call"`.
 - If `called_number` is present, it's appended into the Description.
 - `"user"` may be in the body (preferred) or as `?user=`.
+- Subject templating via env: `MCP_SUBJECT_TEMPLATE` (default: `Marcus Call: {disposition}`).
+
 
 
 
