@@ -4,6 +4,39 @@ if (!defined("ARKON_INTENT_COMPILE_LIB")) { define("ARKON_INTENT_COMPILE_LIB", f
 // intent_compile.php — compile provider-neutral intent -> Salesforce SOQL (read/search only)
 
 // ---------- helpers ----------
+
+
+// --- ARKON: text normalization & LIKE escaping helpers ---------------------
+
+/**
+ * Strip problematic characters from user text before compiling into SOQL:
+ * - Remove Unicode replacement char U+FFFD ( )
+ * - Remove all control characters
+ * - Trim whitespace
+ */
+function arkon_normalize_text(string $s): string {
+  // remove U+FFFD
+  $s = preg_replace('/\x{FFFD}/u', '', $s);
+  // remove other control chars
+  $s = preg_replace('/[\p{C}]/u', '', $s);
+  return trim($s);
+}
+
+/**
+ * Escape SOQL LIKE meta-characters:
+ * - First escape backslash itself
+ * - Then escape % and _
+ * Use with "ESCAPE '\'"
+ */
+function arkon_soql_like_escape(string $s): string {
+  $s = str_replace('\\', '\\\\', $s); // backslash ? escaped backslash
+  $s = str_replace('%',  '\\%',  $s); // literal percent
+  $s = str_replace('_',  '\\_',  $s); // literal underscore
+  return $s;
+}
+
+
+
 function read_json_file($path) {
   $s = @file_get_contents($path);
   if ($s === false) throw new RuntimeException("Cannot read $path");
@@ -197,8 +230,10 @@ function compile_intent_to_provider_query(array $intent, string $provider): arra
 
       if ($op === 'contains') {
         if (!array_key_exists('value', $f)) throw new InvalidArgumentException("contains requires 'value'");
-        $val = soql_escape($f['value']);
-        $clauses[] = "$fld LIKE '%$val%'";
+        $val = arkon_normalize_text((string)$f['value']);      // strip U+FFFD, control chars, trim
+        $val = arkon_soql_like_escape($val);                   // escape \ % _
+        // NOTE: ESCAPE '\\' requires double escaping in PHP literal
+        $clauses[] = sprintf("%s LIKE '%%%s%%' ESCAPE '\\\\'", $fld, $val);
         continue;
       }
 
@@ -266,7 +301,8 @@ function compile_intent_to_provider_query(array $intent, string $provider): arra
           $clauses[] = "$fld $sqlOp $lit";
 
         } else {
-          $val = soql_escape($f['value']);
+          $raw = (string)$f['value'];
+          $val = soql_escape(arkon_normalize_text($raw));
           $clauses[] = "$fld $sqlOp '$val'";
         }
         continue;
@@ -490,10 +526,11 @@ if (preg_match('/^native\.([A-Za-z0-9_.]+)$/', $field, $m)) {
 
   // contains (text-like only)
   if ($op === 'contains') {
-    if (!array_key_exists('value', $f)) { http_response_code(400); echo "contains requires 'value'\n"; exit; }
-    $val = soql_escape($f['value']);
-    $clauses[] = "$fld LIKE '%$val%'";
-    continue;
+     if (!array_key_exists('value', $f)) { http_response_code(400); echo "contains requires 'value'\n"; exit; }
+     $val = arkon_normalize_text((string)$f['value']);
+     $val = arkon_soql_like_escape($val);
+     $clauses[] = sprintf("%s LIKE '%%%s%%' ESCAPE '\\\\'", $fld, $val);
+     continue;
   }
 
   // IN (...)
@@ -578,7 +615,9 @@ if (preg_match('/^native\.([A-Za-z0-9_.]+)$/', $field, $m)) {
       $clauses[] = "$fld $sqlOp $lit"; // unquoted
 
     } else {
-      $val = soql_escape($f['value']);
+      // treat as string/text: normalize before escaping
+      $raw = (string)$f['value'];
+      $val = soql_escape(arkon_normalize_text($raw));
       $clauses[] = "$fld $sqlOp '$val'";
     }
     continue;
