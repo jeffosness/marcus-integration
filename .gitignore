@@ -18,3 +18,4 @@ vendor/
 # Node/Composer (if present)
 node_modules/
 composer.lock
+*.bak
