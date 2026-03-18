@@ -1,0 +1,19 @@
+services:
+  redis:
+    image: redis:7
+    command: ["redis-server", "--appendonly", "no"]
+    restart: unless-stopped
+
+  mcp:
+    build: ./mcp
+    container_name: mcp-salesforce
+    ports: [ "8082:8080" ]
+    environment:
+      REDIS_URL: redis://redis:6379/0
+      TOKEN_SERVICE_URL: https://oauth.phoneburner.biz/internal/token.php
+      TOKEN_SERVICE_SHARED_SECRET: ${TOKEN_SERVICE_SHARED_SECRET}
+      MCP_ALLOW_MUTATIONS: "false"
+    depends_on:
+      - redis
+      - oauth
+    restart: unless-stopped

@@ -423,3 +423,26 @@ curl -s -H "X-Internal-Auth: $(grep TOKEN_SERVICE_SHARED_SECRET .env | cut -d= -
 - Use feature branches and open a Pull Request into `main`.
 - One approval is required (branch protection).
 
+
+## How to run quick checks
+
+- **Secrets match** (shared secret across containers):
+
+  make secrets
+
+make smoke
+BASE_URL=https://mcp.phoneburner.biz SECRET=... make smoke
+
+## 3) Optional: pre-push safety net (runs smoke before `git push`)
+If you want a local guardrail:
+
+mkdir -p .git/hooks
+cat > .git/hooks/pre-push <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+echo "Running MCP smoke before push..."
+if ! ./scripts/mcp_smoke_read.sh >/dev/null; then
+  echo "❌ Smoke failed. Fix before pushing (override with: SKIP_SMOKE=1 git push)." >&2
+  exit 1
+fi
+echo "✅ Smoke passed"

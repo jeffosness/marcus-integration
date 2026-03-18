@@ -1,95 +1,48 @@
-version: "3.9"
 services:
   db:
     image: mariadb:11
+    container_name: arkon_db
+    restart: unless-stopped
     environment:
-      - MARIADB_DATABASE=${DB_NAME}
-      - MARIADB_USER=${DB_USER}
-      - MARIADB_PASSWORD=${DB_PASS}
-      - MARIADB_ROOT_PASSWORD=${DB_PASS}
-    volumes: [ "dbdata:/var/lib/mysql" ]
+      MYSQL_ROOT_PASSWORD: rootpw
     healthcheck:
-      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      test: ["CMD-SHELL", "mariadb -h 127.0.0.1 -uroot -prootpw -e 'SELECT 1'"]
       interval: 10s
       timeout: 5s
-      retries: 10
-    restart: unless-stopped
-
-  redis:
-    image: redis:7
-    command: ["redis-server", "--appendonly", "no"]
-    restart: unless-stopped
+      retries: 20
 
   oauth:
     build: ./oauth
-    container_name: oauth-service
-    ports:
-      - "8081:80"
-    environment:
-      - PUBLIC_BASE_URL=${PUBLIC_BASE_URL}
-      - SF_CLIENT_ID=${SF_CLIENT_ID}
-      - SF_CLIENT_SECRET=${SF_CLIENT_SECRET}
-      - TOKEN_SERVICE_SHARED_SECRET=${TOKEN_SERVICE_SHARED_SECRET}
-      - DB_HOST=db
-      - DB_NAME=pb
-      - DB_USER=pb
-      - DB_PASS=pbpass
-      - TENANT_SF_ORG_ID=${TENANT_SF_ORG_ID}
-    volumes:
-      - ./oauth:/var/www/html:ro
-      - ./debug/token.php:/var/www/html/internal/token.php:ro
-      - ./src:/app/src:ro
-      - ./spec:/app/spec
-
+    container_name: arkon_oauth
+    restart: unless-stopped
     depends_on:
-      - db
-    restart: unless-stopped
-
-
-  webhooks:
-    build: ./oauth
-    container_name: webhook-ingress
-    ports: [ "8083:80" ]
+      db:
+        condition: service_healthy
     environment:
-      MARCUS_WEBHOOK_SECRET: ${MARCUS_WEBHOOK_SECRET}
-      DB_HOST: ${DB_HOST}
-      DB_NAME: ${DB_NAME}
-      DB_USER: ${DB_USER}
-      DB_PASS: ${DB_PASS}
-    volumes:
-      - ./webhooks:/var/www/html:ro
-    depends_on: [ db ]
-    restart: unless-stopped
-
-  worker:
-    image: php:8.2-cli
-    container_name: sf-worker
-    environment:
-      DB_HOST: ${DB_HOST}
-      DB_NAME: ${DB_NAME}
-      DB_USER: ${DB_USER}
-      DB_PASS: ${DB_PASS}
+      TOKEN_SERVICE_SHARED_SECRET: ${TOKEN_SERVICE_SHARED_SECRET}
+      DB_HOST: db
+      DB_NAME: pb
+      DB_USER: pb
+      DB_PASS: pbpass
+      RL_MAX_PER_MINUTE: 300
+      PUBLIC_BASE_URL: https://oauth.phoneburner.biz
       SF_CLIENT_ID: ${SF_CLIENT_ID}
       SF_CLIENT_SECRET: ${SF_CLIENT_SECRET}
       TOKEN_ENC_KEY: ${TOKEN_ENC_KEY}
-      TOKEN_SERVICE_SHARED_SECRET: ${TOKEN_SERVICE_SHARED_SECRET}
+      TOKEN_SERVICE_URL: http://localhost/internal/token.php
+      HS_CLIENT_ID: ${HS_CLIENT_ID}
+      HS_CLIENT_SECRET: ${HS_CLIENT_SECRET}
+      HS_LOGIN_BASE: ${HS_LOGIN_BASE}
+      HS_SCOPES: ${HS_SCOPES}
+
     volumes:
-      - ./worker:/app
-    depends_on: [ db ]
-    command: ["bash","-lc","while true; do php /app/worker.php; sleep 20; done"]
-    restart: unless-stopped
-
-  mcp:
-    build: ./mcp
-    container_name: mcp-salesforce
-    ports: [ "8082:8080" ]
-    environment:
-      REDIS_URL: ${REDIS_URL}
-      TOKEN_SERVICE_URL: http://oauth-service/internal/token.php
-      TOKEN_SERVICE_SHARED_SECRET: ${TOKEN_SERVICE_SHARED_SECRET}
-      MCP_ALLOW_MUTATIONS: "false"
-    depends_on: [ redis, oauth ]
-    restart: unless-stopped
-
-volumes:
-  dbdata:
+      - ./oauth:/var/www/html:ro
+      - ./src:/app/src:ro
+      - ./spec:/app/spec:ro
+    ports:
+      - "8080:80"
+    healthcheck:
+      test: ["CMD-SHELL", "php -r 'exit(@file_get_contents(\"http://localhost/health.php\")!==false?0:1);'"]
+      interval: 15s
+      timeout: 5s
+      retries: 10

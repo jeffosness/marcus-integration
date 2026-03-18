@@ -24,13 +24,32 @@ final class SalesforceReadProvider implements CRMReadProviderInterface
     /** ===== Helpers ===== */
 
 
+private static function debugEnabled(): bool {
+    // Per-request toggles first
+    $q = $_GET['debug'] ?? '';
+    $h = $_SERVER['HTTP_X_DEBUG'] ?? '';
+
+    if ($q === '1' || $h === '1') {
+        return true;
+    }
+    // Fallback to env var
+    $v = getenv('MCP_DEBUG_SOQL');
+    if ($v === false || $v === null) return false;
+    $v = trim((string)$v);
+    return $v !== '' && $v !== '0'
+        && strcasecmp($v, 'false') !== 0
+        && strcasecmp($v, 'off')   !== 0;
+}
+
+
 
 
 private static function mapFilterOps(string $sfType, bool $filterable): array {
     if (!$filterable) return []; // SOQL cannot filter on it
     return match ($sfType) {
         'id'        => ['eq','in'],
-        'string', 'textarea', 'phone', 'email', 'url' => ['eq','contains','in'],
+        // was: ['eq','contains','in']
+        'string', 'textarea', 'phone', 'email', 'url' => ['eq','contains','starts_with','ends_with','in'],
         'double', 'currency', 'int', 'percent'       => ['eq','gt','gte','lt','lte','in','between'],
         'date'                                      => ['eq','lt','lte','gt','gte','between'],
         'datetime'                                  => ['eq','lt','lte','gt','gte','between'],
@@ -313,11 +332,22 @@ public function queryObjectRecords(
 
   // 3) WHERE
   $clauses = [];
+  $__dbg_where = []; // collect normalized where fragments for debug
+
   foreach ($where as $i => $cond) {
     if (!is_array($cond)) throw new \InvalidArgumentException("where[$i] must be object");
     $field = (string)($cond['field'] ?? '');
     $op    = (string)($cond['op'] ?? '');
     $val   = $cond['value'] ?? null;
+
+// normalize op aliases before validation
+$op = strtolower(trim($op));
+if ($op === 'like')        $op = 'contains';
+if ($op === 'startswith')  $op = 'starts_with';
+if ($op === 'endswith')    $op = 'ends_with';
+if ($op === '=' || $op === '==') $op = 'eq';
+if ($op === '!=' || $op === '<>') $op = 'ne'; // note: 'ne' is not yet implemented below; keep for future
+
 
     if ($field === '' || $op === '') throw new \InvalidArgumentException("where[$i] missing field/op");
     if (!isset($fieldMeta[$field])) throw new \InvalidArgumentException("Unknown field: $field");
@@ -329,9 +359,41 @@ public function queryObjectRecords(
       throw new \InvalidArgumentException("Operator not allowed for $field: $op");
     }
 
-    // Build a safe fragment
+        // Special normalization for DateTime fields when caller passes YYYY-MM-DD
+    if ($type === 'datetime') {
+        // Case A: eq with date-only -> expand to [>= dayStartZ AND < nextDayStartZ]
+        if ($op === 'eq' && self::isDateOnly($val)) {
+            $start = $val . 'T00:00:00Z';
+            $end   = gmdate('Y-m-d\T00:00:00\Z', strtotime($val . ' +1 day'));
+            $clauses[] = "$field >= " . $this->soqlValue('datetime', $start);
+            $clauses[] = "$field < "  . $this->soqlValue('datetime', $end);
+// record for debug
+$__dbg_where[] = "$field >= " . $this->soqlValue('datetime', $start);
+$__dbg_where[] = "$field < "  . $this->soqlValue('datetime', $end);
+            continue; // done with this cond
+        }
+
+        // Case B: between with date-only bounds -> [>= startZ AND < (end+1day)Z]
+        if ($op === 'between' && is_array($val) && count($val) === 2
+            && self::isDateOnly($val[0]) && self::isDateOnly($val[1])) {
+
+            $start = $val[0] . 'T00:00:00Z';
+            // Interpret the high bound as inclusive end-of-day, so make it next-day exclusive
+            $endExclusive = gmdate('Y-m-d\T00:00:00\Z', strtotime($val[1] . ' +1 day'));
+
+            $clauses[] = "$field >= " . $this->soqlValue('datetime', $start);
+            $clauses[] = "$field < "  . $this->soqlValue('datetime', $endExclusive);
+// record for debug
+$__dbg_where[] = "$field >= " . $this->soqlValue('datetime', $start);
+$__dbg_where[] = "$field < "  . $this->soqlValue('datetime', $endExclusive);
+            continue;
+        }
+    }
+
+    // Build a safe fragment (default path)
     $fragment = $this->soqlFragment($field, $type, $op, $val);
     $clauses[] = $fragment;
+    $__dbg_where[] = $fragment;
   }
 
   $whereSql = $clauses ? (' WHERE ' . implode(' AND ', $clauses)) : '';
@@ -347,16 +409,36 @@ public function queryObjectRecords(
   }
 
   // 5) Run SOQL
-  $t = $this->getToken();
-  $base = rtrim($t['instance_url'], '/');
-  $h = ['Authorization: Bearer ' . $t['access_token'], 'Accept: application/json'];
+$t = $this->getToken();
+$base = rtrim($t['instance_url'], '/');
+$h = ['Authorization: Bearer ' . $t['access_token'], 'Accept: application/json'];
 
-  $soql = 'SELECT ' . implode(',', $select) . " FROM $apiName" . $whereSql . $orderSql . " LIMIT $limit OFFSET $offset";
-  $url = "$base/services/data/{$this->apiVersion}/query?q=" . rawurlencode($soql);
-  $res = $this->httpGetJson($url, $h);
-  if ($res['status'] < 200 || $res['status'] >= 300) {
-    throw new \RuntimeException("Query failed (HTTP {$res['status']})");
-  }
+$soql = 'SELECT ' . implode(',', $select) . " FROM $apiName" . $whereSql . $orderSql . " LIMIT $limit OFFSET $offset";
+$url = "$base/services/data/{$this->apiVersion}/query?q=" . rawurlencode($soql);
+
+$__dbg = null;
+if (self::debugEnabled()) {
+    $__dbg = [
+        'soql'   => $soql,
+        'url'    => $url,
+        'where'  => $__dbg_where,
+        'object' => $apiName,
+        'limit'  => $limit,
+        'offset' => $offset,
+        'order'  => $orderBy,
+    ];
+    error_log("SF_SOQL: $soql");
+    error_log("SF_QUERY_URL: $url");
+}
+
+$res = $this->httpGetJson($url, $h);
+if ($res['status'] < 200 || $res['status'] >= 300) {
+    $detail = is_array($res['json']) ? json_encode($res['json']) : '';
+    $detail = mb_substr($detail, 0, 300);
+    error_log("SF_SOQL_ERR status={$res['status']} body=$detail");
+    throw new \RuntimeException("Query failed (HTTP {$res['status']}) $detail");
+}
+  
 
 // ... inside SalesforceReadProvider::queryObjectRecords(...)
 
@@ -372,26 +454,40 @@ public function queryObjectRecords(
 
   $totalSize = isset($data['totalSize']) ? (int)$data['totalSize'] : null;
 
-  return [
+  $out = [
     'records'   => $records,
     'totalSize' => $totalSize,
-  ];
+];
+if ($__dbg !== null) {
+    $out['_debug'] = $__dbg;
 }
+return $out;
+}
+
+
+/** True if value is exactly YYYY-MM-DD */
+private static function isDateOnly($v): bool {
+    return is_string($v) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $v) === 1;
+}
+
 
 /** Build a safe SOQL fragment for one condition */
 private function soqlFragment(string $field, string $type, string $op, $val): string {
   // Normalize op ? SOQL
   return match ($op) {
-    'eq'       => "$field = " . $this->soqlValue($type, $val),
-    'contains' => "$field LIKE " . $this->soqlLikeValue($type, $val),
-    'gt'       => "$field > "  . $this->soqlValue($type, $val),
-    'gte'      => "$field >= " . $this->soqlValue($type, $val),
-    'lt'       => "$field < "  . $this->soqlValue($type, $val),
-    'lte'      => "$field <= " . $this->soqlValue($type, $val),
-    'between'  => $this->soqlBetween($field, $type, $val),
-    'in'       => $this->soqlIn($field, $type, $val),
-    default    => throw new \InvalidArgumentException("Unsupported op: $op"),
-  };
+  'eq'         => "$field = " . $this->soqlValue($type, $val),
+  'contains'   => "$field LIKE " . $this->soqlLikeValue($type, $val),
+  'starts_with'=> "$field LIKE " . $this->soqlLikeKindValue($type, $val, 'starts'),
+  'ends_with'  => "$field LIKE " . $this->soqlLikeKindValue($type, $val, 'ends'),
+  'gt'         => "$field > "  . $this->soqlValue($type, $val),
+  'gte'        => "$field >= " . $this->soqlValue($type, $val),
+  'lt'         => "$field < "  . $this->soqlValue($type, $val),
+  'lte'        => "$field <= " . $this->soqlValue($type, $val),
+  'between'    => $this->soqlBetween($field, $type, $val),
+  'in'         => $this->soqlIn($field, $type, $val),
+  'ne'        => "$field != " . $this->soqlValue($type, $val),
+  default      => throw new \InvalidArgumentException("Unsupported op: $op"),
+};
 }
 
 private function soqlValue(string $type, $val): string {
@@ -400,18 +496,24 @@ private function soqlValue(string $type, $val): string {
     case 'number':
       if (!is_numeric($val)) throw new \InvalidArgumentException('Number expected');
       return (string)+$val;
+
     case 'boolean':
       return ($val ? 'TRUE' : 'FALSE');
+
     case 'date':
-      // Accept YYYY-MM-DD
-      if (!is_string($val) || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $val)) throw new \InvalidArgumentException('date YYYY-MM-DD expected');
-      return "'$val'";
+      // Expect YYYY-MM-DD and DO NOT quote in SOQL
+      if (!is_string($val) || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $val)) {
+          throw new \InvalidArgumentException('date YYYY-MM-DD expected');
+      }
+      return $val;
+
     case 'datetime':
-      // Accept ISO 8601, convert to SFDC UTC Z
+      // Accept ISO-8601, convert to UTC Z, and DO NOT quote in SOQL
       if (!is_string($val)) throw new \InvalidArgumentException('datetime string expected');
       $dt = new \DateTime($val);
       $dt->setTimezone(new \DateTimeZone('UTC'));
-      return "'" . $dt->format('Y-m-d\TH:i:s\Z') . "'";
+      return $dt->format('Y-m-d\TH:i:s\Z');
+
     case 'id':
     case 'picklist':
     case 'string':
@@ -427,6 +529,25 @@ private function soqlLikeValue(string $type, $val): string {
   $s = str_replace(['%','_'], ['\%','\_'], $s);
   return "'" . '%' . str_replace("'", "\\'", $s) . '%' . "'";
 }
+
+private function soqlLikeKindValue(string $type, $val, string $kind): string {
+  // same escaping behavior as soqlLikeValue, but pattern depends on kind
+  $s = (string)$val;
+  $s = str_replace(['%','_'], ['\%','\_'], $s);
+  $s = str_replace("'", "\\'", $s);
+  $s = str_replace(['\\','%','_'], ['\\\\','\\%','\\_'], $s);
+
+  if ($kind === 'starts') {
+      // 'value%'
+      return "'" . $s . "%'";
+  } elseif ($kind === 'ends') {
+      // '%value'
+      return "'%" . $s . "'";
+  }
+  // fallback: contains
+  return "'%" . $s . "%'";
+}
+
 
 private function soqlBetween(string $field, string $type, $val): string {
   if (!is_array($val) || count($val) !== 2) throw new \InvalidArgumentException('between expects [low, high]');
@@ -487,7 +608,17 @@ public function describeObjectFields(string $userRef, string $object): array {
     $h = ['Authorization: Bearer ' . $t['access_token'], 'Accept: application/json'];
 
     $url = "$base/services/data/{$this->apiVersion}/sobjects/$objectApi/describe";
-    $res = $this->httpGetJson($url, $h);
+
+if (self::debugEnabled()) {
+    error_log("SF_DESCRIBE URL: $url");
+}
+$res = $this->httpGetJson($url, $h);
+
+
+if ($res['status'] >= 400) {
+    error_log("SOQL_ERR status={$res['status']} body=" . mb_substr(json_encode($res['json']), 0, 800));
+}
+
     if ($res['status'] < 200 || $res['status'] >= 300 || !is_array($res['json'])) {
         throw new \RuntimeException("Describe failed for $objectApi (HTTP {$res['status']})");
     }

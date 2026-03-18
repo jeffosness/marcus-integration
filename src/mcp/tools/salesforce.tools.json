@@ -1,9 +1,10 @@
 {
   "provider": "salesforce",
-  "version": "1.0.0",
+  "version": "1.2.0",
   "tools": [
     {
       "name": "bootstrap",
+      "operationId": "bootstrap",
       "description": "Resolve auth state and return either an authUrl or supported objects.",
       "input_schema": {
         "type": "object",
@@ -23,11 +24,18 @@
           "objects": { "type": "array", "items": { "type": "string" } },
           "message": { "type": "string" }
         },
-        "required": ["provider","userRef","isConnected"]
-      }
+        "required": ["provider", "userRef", "isConnected"]
+      },
+      "examples": [
+        {
+          "title": "Check connection status",
+          "input": { "user": "marcus-user-demo" }
+        }
+      ]
     },
     {
       "name": "listObjects",
+      "operationId": "listObjects",
       "description": "List supported SObjects.",
       "input_schema": {
         "type": "object",
@@ -42,11 +50,18 @@
           "userRef": { "type": "string" },
           "objects": { "type": "array", "items": { "type": "string" } }
         },
-        "required": ["provider","userRef","objects"]
-      }
+        "required": ["provider", "userRef", "objects"]
+      },
+      "examples": [
+        {
+          "title": "List objects for user",
+          "input": { "user": "marcus-user-demo" }
+        }
+      ]
     },
     {
       "name": "describeObjectFields",
+      "operationId": "describeObjectFields",
       "description": "Return canonical map and full field metadata for an object.",
       "input_schema": {
         "type": "object",
@@ -54,7 +69,7 @@
           "user": { "type": "string" },
           "object": { "type": "string", "pattern": "^[a-z_]+$" }
         },
-        "required": ["user","object"],
+        "required": ["user", "object"],
         "additionalProperties": false
       },
       "output_schema": {
@@ -71,19 +86,30 @@
               "properties": {
                 "api": { "type": "string" },
                 "label": { "type": "string" },
-                "type": { "type": "string", "enum": ["id","string","number","date","datetime","picklist","boolean"] },
-                "filterOps": { "type": "array", "items": { "type": "string", "enum": ["eq","in","contains","gt","gte","lt","lte","between"] } },
+                "type": { "type": "string", "enum": ["id", "string", "number", "date", "datetime", "picklist", "boolean"] },
+                "filterOps": { "type": "array", "items": { "type": "string", "enum": ["eq", "in", "contains", "gt", "gte", "lt", "lte", "between"] } },
                 "values": { "type": "array", "items": { "type": "string" } }
               },
-              "required": ["api","label","type","filterOps"]
+              "required": ["api", "label", "type", "filterOps"]
             }
           }
         },
-        "required": ["provider","userRef","object","canonical","fields"]
-      }
+        "required": ["provider", "userRef", "object", "canonical", "fields"]
+      },
+      "examples": [
+        {
+          "title": "Describe Contact fields",
+          "input": { "user": "marcus-user-demo", "object": "contact" }
+        },
+        {
+          "title": "Describe Lead fields",
+          "input": { "user": "marcus-user-demo", "object": "lead" }
+        }
+      ]
     },
     {
       "name": "searchObjectFields",
+      "operationId": "searchObjectFields",
       "description": "Lightweight search across field api/label for a given object.",
       "input_schema": {
         "type": "object",
@@ -92,7 +118,7 @@
           "object": { "type": "string", "pattern": "^[a-z_]+$" },
           "q": { "type": "string" }
         },
-        "required": ["user","object","q"],
+        "required": ["user", "object", "q"],
         "additionalProperties": false
       },
       "output_schema": {
@@ -110,15 +136,26 @@
                 "label": { "type": "string" },
                 "type": { "type": "string" }
               },
-              "required": ["api","label","type"]
+              "required": ["api", "label", "type"]
             }
           }
         },
-        "required": ["provider","userRef","object","matches"]
-      }
+        "required": ["provider", "userRef", "object", "matches"]
+      },
+      "examples": [
+        {
+          "title": "Find email-related fields on Contact",
+          "input": { "user": "marcus-user-demo", "object": "contact", "q": "email" }
+        },
+        {
+          "title": "Search for date fields on Lead",
+          "input": { "user": "marcus-user-demo", "object": "lead", "q": "date" }
+        }
+      ]
     },
     {
       "name": "searchContacts",
+      "operationId": "searchContacts",
       "description": "Search contacts by free text, email, or phone.",
       "input_schema": {
         "type": "object",
@@ -140,20 +177,41 @@
           "properties": {
             "id": { "type": "string" },
             "displayName": { "type": "string" },
-            "phones": { "type": "array", "items": { "type": "object", "properties": {
-              "value": { "type": "string" }, "label": { "type": "string" }, "isPrimary": { "type": "boolean" }
-            }, "required": ["value","label"] } },
-            "emails": { "type": "array", "items": { "type": "object", "properties": {
-              "value": { "type": "string" }, "label": { "type": "string" }, "isPrimary": { "type": "boolean" }
-            }, "required": ["value","label"] } },
+            "phones": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": { "value": { "type": "string" }, "label": { "type": "string" }, "isPrimary": { "type": "boolean" } },
+                "required": ["value", "label"]
+              }
+            },
+            "emails": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": { "value": { "type": "string" }, "label": { "type": "string" }, "isPrimary": { "type": "boolean" } },
+                "required": ["value", "label"]
+              }
+            },
             "provider": { "const": "salesforce" }
           },
-          "required": ["id","displayName","phones","emails","provider"]
+          "required": ["id", "displayName", "phones", "emails", "provider"]
         }
-      }
+      },
+      "examples": [
+        {
+          "title": "Free text search",
+          "input": { "user": "marcus-user-demo", "q": "Acme", "limit": 5 }
+        },
+        {
+          "title": "Lookup by email",
+          "input": { "user": "marcus-user-demo", "email": "info@salesforce.com", "limit": 3 }
+        }
+      ]
     },
     {
       "name": "getContactById",
+      "operationId": "getContactById",
       "description": "Fetch a single contact by Id.",
       "input_schema": {
         "type": "object",
@@ -161,7 +219,7 @@
           "user": { "type": "string" },
           "id": { "type": "string", "pattern": "^[A-Za-z0-9]{15,18}$" }
         },
-        "required": ["user","id"],
+        "required": ["user", "id"],
         "additionalProperties": false
       },
       "output_schema": {
@@ -183,63 +241,206 @@
           "provider": { "const": "salesforce" },
           "custom": { "type": "object" }
         },
-        "required": ["id","displayName","phones","emails","addresses","provider"]
-      }
-    },
-
-{
-  "name": "queryObjectRecords",
-  "description": "Run a validated, read-only query against a Salesforce object using field API names and allowed operators.",
-  "input_schema": {
-    "type": "object",
-    "properties": {
-      "user":   { "type": "string" },
-      "object": { "type": "string", "enum": ["contact","lead","account"] },
-      "select": { "type": "array", "items": { "type": "string" } },
-      "where": {
-        "type": "array",
-        "items": {
-          "type": "object",
-          "properties": {
-            "field": { "type": "string" },
-            "op":    { "type": "string", "enum": ["eq","in","contains","gt","gte","lt","lte","between"] },
-            "value": {}
-          },
-          "required": ["field","op","value"],
-          "additionalProperties": false
-        }
+        "required": ["id", "displayName", "phones", "emails", "addresses", "provider"]
       },
-      "orderBy": {
+      "examples": [
+        {
+          "title": "Fetch a known Contact",
+          "input": { "user": "marcus-user-demo", "id": "003fn000003BKSsAAO" }
+        }
+      ]
+    },
+    {
+      "name": "queryObjectRecords",
+      "operationId": "queryObjectRecords",
+      "description": "Run a validated, read-only query against a Salesforce object using field API names and allowed operators.",
+      "input_schema": {
         "type": "object",
         "properties": {
-          "field": { "type": "string" },
-          "dir":   { "type": "string", "enum": ["ASC","DESC"] }
+          "user": { "type": "string" },
+          "object": { "type": "string", "enum": ["contact", "lead", "account"] },
+          "select": { "type": "array", "items": { "type": "string" } },
+          "where": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "field": { "type": "string" },
+                "op": { "type": "string", "enum": ["eq", "in", "contains", "gt", "gte", "lt", "lte", "between"] },
+                "value": {}
+              },
+              "required": ["field", "op", "value"],
+              "additionalProperties": false
+            }
+          },
+          "orderBy": {
+            "type": "object",
+            "properties": {
+              "field": { "type": "string" },
+              "dir": { "type": "string", "enum": ["ASC", "DESC"] }
+            },
+            "required": ["field"],
+            "additionalProperties": false
+          },
+          "limit": { "type": "integer", "minimum": 1, "maximum": 100 },
+          "offset": { "type": "integer", "minimum": 0 }
         },
-        "required": ["field"],
+        "required": ["user", "object"],
         "additionalProperties": false
       },
-      "limit":  { "type": "integer", "minimum": 1, "maximum": 100 },
-      "offset": { "type": "integer", "minimum": 0 }
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "provider": { "const": "salesforce" },
+          "userRef": { "type": "string" },
+          "object": { "type": "string" },
+          "totalSize": { "type": "integer" },
+          "limit": { "type": "integer" },
+          "offset": { "type": "integer" },
+          "hasMore": { "type": "boolean" },
+          "nextOffset": { "type": ["integer", "null"] },
+          "records": { "type": "array", "items": { "type": "object" } }
+        },
+        "required": ["provider", "userRef", "object", "totalSize", "limit", "offset", "hasMore", "records"]
+      },
+      "examples": [
+        {
+          "title": "Contacts created on a specific day (date-only equality)",
+          "input": {
+            "user": "marcus-user-demo",
+            "object": "contact",
+            "select": ["Id","Name","CreatedDate"],
+            "where": [
+              { "field": "CreatedDate", "op": "eq", "value": "2025-09-17" }
+            ],
+            "limit": 10
+          }
+        },
+        {
+          "title": "Contacts created in a date range (inclusive day range)",
+          "input": {
+            "user": "marcus-user-demo",
+            "object": "contact",
+            "select": ["Id","Name","CreatedDate"],
+            "where": [
+              { "field": "CreatedDate", "op": "between", "value": ["2025-09-17","2025-09-18"] }
+            ],
+            "orderBy": { "field": "CreatedDate", "dir": "DESC" },
+            "limit": 10,
+            "offset": 0
+          }
+        }
+      ]
     },
-    "required": ["user","object"],
-    "additionalProperties": false
-  },
-  "output_schema": {
-    "type": "object",
-    "properties": {
-      "provider":   { "const": "salesforce" },
-      "userRef":    { "type": "string" },
-      "object":     { "type": "string" },
-      "totalSize":  { "type": "integer" },
-      "limit":      { "type": "integer" },
-      "offset":     { "type": "integer" },
-      "hasMore":    { "type": "boolean" },
-      "nextOffset": { "type": ["integer","null"] },
-      "records":    { "type": "array", "items": { "type": "object" } }
-    },
-    "required": ["provider","userRef","object","totalSize","limit","offset","hasMore","records"]
-  }
-}
-
+    {
+      "name": "tools.salesforce.log_call",
+      "operationId": "logCall",
+      "title": "Log a Salesforce call",
+      "description": "Create a Salesforce Task of subtype Call, linked to a Contact/Lead (WhoId) and/or Account/Opportunity (WhatId). Uses POST /mcp/index.php/providers/salesforce/activities.",
+      "input_schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "user": {
+            "type": "string",
+            "description": "User ref used to resolve tenant",
+            "default": "marcus-user-demo"
+          },
+          "contact_id": {
+            "type": "string",
+            "description": "Contact or Lead Id (alias of who_id)",
+            "pattern": "^[A-Za-z0-9]{15,18}$"
+          },
+          "who_id": {
+            "type": "string",
+            "description": "Contact/Lead Id (WhoId)",
+            "pattern": "^[A-Za-z0-9]{15,18}$"
+          },
+          "what_id": {
+            "type": "string",
+            "description": "Account/Opportunity/Case Id (WhatId)",
+            "pattern": "^[A-Za-z0-9]{15,18}$"
+          },
+          "disposition": {
+            "type": "string",
+            "description": "Call outcome, e.g., 'Left Voicemail' (preferred)"
+          },
+          "call_disposition": {
+            "type": "string",
+            "description": "Alias for disposition"
+          },
+          "duration_seconds": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Duration in seconds"
+          },
+          "call_duration": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Alias for duration_seconds"
+          },
+          "called_number": {
+            "type": "string",
+            "description": "Number dialed; appended to Description"
+          },
+          "description": { "type": "string" },
+          "activity_date": {
+            "type": "string",
+            "format": "date",
+            "description": "YYYY-MM-DD; defaults to today (UTC)"
+          },
+          "subject": {
+            "type": "string",
+            "description": "Override default subject; otherwise templated"
+          },
+          "status": {
+            "type": "string",
+            "description": "Defaults to 'Completed'"
+          },
+          "call_type": {
+            "type": "string",
+            "description": "Optional CallType"
+          }
+        },
+        "required": ["user"],
+        "anyOf": [
+          { "required": ["contact_id"] },
+          { "required": ["who_id"] },
+          { "required": ["what_id"] }
+        ]
+      },
+      "output_schema": {
+        "type": "object",
+        "description": "Salesforce Task create response",
+        "properties": {
+          "id": { "type": "string" },
+          "success": { "type": "boolean" },
+          "errors": { "type": "array", "items": { "type": "string" } }
+        }
+      },
+      "examples": [
+        {
+          "title": "PowerShell style",
+          "input": {
+            "user": "marcus-user-demo",
+            "contact_id": "003fn000003BKSsAAO",
+            "disposition": "Left Voicemail",
+            "duration_seconds": 75,
+            "activity_date": "2025-10-08",
+            "called_number": "555-1212"
+          }
+        },
+        {
+          "title": "Appointment set",
+          "input": {
+            "user": "marcus-user-demo",
+            "who_id": "003fn000003BKSuAAO",
+            "subject": "Appointment set call",
+            "disposition": "Appointment Set",
+            "duration_seconds": 180
+          }
+        }
+      ]
+    }
   ]
 }

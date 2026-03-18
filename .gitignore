@@ -1,7 +1,7 @@
 # secrets
 .env
-/app/.env
-/var/www/html/.env
+.env.*
+!.env.example
 
 # Docker artifacts
 *.log
@@ -11,6 +11,7 @@ vendor/
 
 # OS/editor
 .DS_Store
+Thumbs.db
 *.swp
 .idea/
 .vscode/
@@ -18,4 +19,16 @@ vendor/
 # Node/Composer (if present)
 node_modules/
 composer.lock
+
+# Backups and temp files
 *.bak
+*.bak.*
+*.tmp
+*.pre-clean
+*.pre-runbook*
+*.off
+compose_backup/
+
+# SQL dumps (keep schema in infra/)
+*.sql
+!infra/*.sql
